@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Acadêmico Interativo</title>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #3b82f6;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+
+        body.dark-mode {
+            --primary: #3b82f6;
+            --primary-light: #60a5fa;
+            --bg: #0b1220;
+            --card-bg: #16213a;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #2c3a55;
+            --danger: #f87171;
+            --success: #34d399;
+            --warning: #fbbf24;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Botão de modo noturno - fixo no canto da tela, visível em qualquer etapa */
+        .theme-toggle {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            z-index: 300;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            color: var(--text);
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            transition: transform 0.2s ease, background-color 0.3s ease;
+        }
+        .theme-toggle:hover { transform: scale(1.08) rotate(8deg); }
+
+        /* Telas de Boas-Vindas / Seleção */
+        .screen {
+            display: none;
+            min-height: 100vh;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .screen.active {
+            display: flex;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .welcome-card, .package-card {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            transition: background-color 0.3s ease;
+        }
+
+        h1, h2, h3 { color: var(--primary); margin-top: 0; }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover { background: var(--primary-light); transform: translateY(-1px); }
+
+        .btn-danger { background: var(--danger); }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-secondary { background: #64748b; }
+        .btn-secondary:hover { background: #475569; }
+
+        .input-text {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 16px;
+            background: var(--card-bg);
+            color: var(--text);
+        }
+
+        /* Dashboard Principal */
+        .app-container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 30px 20px 140px 20px;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 25px;
+            margin-right: 60px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 14px 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            transition: background-color 0.3s ease;
+        }
+
+        .label-muted { font-size: 12px; color: var(--text-muted); }
+
+        .layout-toggle {
+            display: flex;
+            gap: 4px;
+            background: var(--bg);
+            padding: 4px;
+            border-radius: 8px;
+        }
+        .icon-btn {
+            width: 36px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+        .icon-btn.active { background: var(--card-bg); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+        .icon-btn:hover { color: var(--primary); }
+
+        #grid-materias.grade {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+            gap: 20px;
+            align-items: start;
+        }
+        #grid-materias.grade .materia-card { margin-bottom: 0; }
+        #grid-materias.lista .materia-card { margin-bottom: 20px; }
+
+        .materia-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            border-left: 6px solid var(--primary);
+            padding: 22px;
+            position: relative;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            animation: fadeIn 0.3s ease;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .materia-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid var(--bg);
+            padding-bottom: 15px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .materia-info { flex: 1; min-width: 220px; }
+
+        .editable-title {
+            font-size: 19px;
+            font-weight: 700;
+            border: 1px solid transparent;
+            padding: 4px 8px;
+            border-radius: 4px;
+            color: var(--text);
+            width: 100%;
+            background: transparent;
+        }
+        .editable-title:focus { border-color: var(--primary-light); background: var(--bg); outline: none; }
+
+        .color-swatch {
+            width: 30px;
+            height: 30px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            padding: 0;
+            background: none;
+            flex-shrink: 0;
+        }
+
+        .desc-input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin-top: 2px;
+        }
+        .desc-input:focus { background: var(--bg); outline: none; }
+
+        .materia-meta {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .sub-notas-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+        }
+
+        .prova-item {
+            background: var(--bg);
+            padding: 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            position: relative;
+            transition: background-color 0.3s ease;
+        }
+
+        .prova-extra { border-style: dashed; border-color: var(--success); }
+
+        .badge-extra {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--success);
+            background: rgba(16,185,129,0.14);
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-bottom: 6px;
+        }
+
+        .prova-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            gap: 8px;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .input-number {
+            width: 80px;
+            padding: 6px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            text-align: center;
+            background: var(--card-bg);
+            color: var(--text);
+        }
+
+        .add-box {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            border-style: dashed;
+            background: transparent;
+        }
+        .btn-add { width: auto; margin: 0; padding: 8px 14px; font-size: 13px; }
+        .btn-add-extra { background: var(--success); }
+        .btn-add-extra:hover { background: #0ea975; }
+
+        .materia-nota-final {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 14px;
+            display: inline-block;
+        }
+        .chip-success { background: rgba(16,185,129,0.15); color: var(--success); }
+        .chip-warning { background: rgba(245,158,11,0.15); color: var(--warning); }
+        .chip-danger  { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+        .footer-sticky {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--primary);
+            color: white;
+            padding: 18px 20px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            z-index: 10;
+            transition: background-color 0.3s ease;
+        }
+
+        .footer-content {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .token-mini {
+            text-align: right;
+            cursor: pointer;
+            opacity: 0.9;
+        }
+        .token-mini:hover { opacity: 1; }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.55);
+            align-items: center;
+            justify-content: center;
+            z-index: 400;
+        }
+        .modal-content {
+            background: var(--card-bg);
+            color: var(--text);
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggleBtn" onclick="toggleDarkMode()" title="Alternar modo claro/escuro">🌙</button>
+
+<div id="screen-welcome" class="screen active">
+    <div class="welcome-card">
+        <h2>Seja Bem-Vindo!</h2>
+        <p style="color: var(--text-muted); margin-bottom: 30px;">Gerencie e simule suas notas acadêmicas em tempo real.</p>
+        <button class="btn" onclick="goToScreen('screen-package')">Começar do Zero / Novo Pacote</button>
+        <div style="margin: 20px 0; color: var(--text-muted);">— OU —</div>
+        <p style="text-align: left; font-size: 14px; font-weight: 600; margin-bottom: 5px;">Já possui um Código de Acesso?</p>
+        <input type="text" id="login-token" class="input-text" placeholder="Cole seu código/token aqui...">
+        <button class="btn btn-secondary" onclick="carregarViaToken()">Acessar Minhas Notas</button>
+    </div>
+</div>
+
+<div id="screen-package" class="screen">
+    <div class="package-card">
+        <h2>Selecione o Modelo Inicial</h2>
+        <p style="color: var(--text-muted); margin-bottom: 25px;">Você poderá deletar, editar ou adicionar qualquer matéria depois.</p>
+        <button class="btn" onclick="inicializarApp('1sem')">Matérias do 1º Semestre (CC)</button>
+        <button class="btn" onclick="inicializarApp('2sem')">Matérias do 2º Semestre (CC)</button>
+        <button class="btn btn-secondary" onclick="inicializarApp('vazio')">Criar Lista Totalmente do Zero</button>
+        <button class="btn btn-danger" style="margin-top: 15px; padding: 8px;" onclick="goToScreen('screen-welcome')">Voltar</button>
+    </div>
+</div>
+
+<div id="screen-app" class="screen" style="display: none; min-height: auto; align-items: stretch; justify-content: flex-start; flex-direction: column;">
+    <div class="app-container">
+        <div class="top-bar">
+            <div>
+                <h1 style="margin: 0;">Painel de Simulação Dinâmica</h1>
+                <p style="color: var(--text-muted); margin: 5px 0 0 0;">Clique nos títulos para renomear. <span id="contagem-materias"></span></p>
+            </div>
+        </div>
+
+        <div class="controls-row">
+            <div>
+                <label style="font-weight: 600; margin-right: 10px;">Cálculo Global:</label>
+                <select id="global-media-type" class="input-number" style="width: auto; padding: 5px;" onchange="alterarModoGlobal()">
+                    <option value="simples">Média Simples entre as Matérias</option>
+                    <option value="ponderada">Média Ponderada por Matéria</option>
+                </select>
+            </div>
+            <div>
+                <span class="label-muted" style="margin-right: 8px;">Visualização:</span>
+                <span class="layout-toggle">
+                    <button class="icon-btn active" id="btnLayoutLista" onclick="alterarLayout('lista')" title="Visualização em lista (uma por linha)">☰</button>
+                    <button class="icon-btn" id="btnLayoutGrade" onclick="alterarLayout('grade')" title="Visualização em grade (quadrados)">▦</button>
+                </span>
+            </div>
+            <button class="btn" style="width: auto; margin: 0; padding: 8px 15px;" onclick="adicionarNovaMateria()">➕ Adicionar Matéria</button>
+        </div>
+
+        <div id="grid-materias" class="lista"></div>
+    </div>
+
+    <div class="footer-sticky">
+        <div class="footer-content">
+            <div>
+                <div style="font-size: 13px; opacity: 0.85; font-weight: 600; letter-spacing: 0.5px;">MÉDIA GERAL DO SEMESTRE</div>
+                <div style="font-size: 36px; font-weight: 800;" id="txt-media-geral">0.00</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:16px;">
+                <div id="token-mini" class="token-mini" style="display:none;" onclick="copiarToken()" title="Clique para copiar novamente">
+                    <div style="font-size: 11px; opacity: 0.85;">✓ Código salvo</div>
+                    <div style="font-size: 12px; text-decoration: underline;">copiar de novo</div>
+                </div>
+                <button class="btn" style="width: auto; margin: 0; padding: 12px 22px; background: var(--success); white-space: nowrap;" onclick="gerarTokenSalvar()">💾 Salvar e Gerar Código</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="tokenModal" class="modal">
+    <div class="modal-content">
+        <h3>Dados Salvos com Sucesso!</h3>
+        <p>Guarde o código abaixo. Você poderá colá-lo na tela inicial para voltar a editar suas notas de onde parou. Ele já vem compactado, então ficou bem mais curto que o de uma versão simples em base64:</p>
+        <textarea id="modal-token-input" class="input-text" style="height: 80px; font-family: monospace; font-size: 13px;" readonly></textarea>
+        <button class="btn" onclick="copiarToken()">📋 Copiar Código</button>
+        <button class="btn btn-secondary" onclick="fecharModal()">Entendido, já copiei</button>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<script>
+    let appState = {
+        config: { tipoMediaGlobal: "simples", darkMode: false, layoutMateria: "lista" },
+        materias: []
+    };
+    let tokenAtual = null;
+
+    function escapeHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    /* Navegação entre telas */
+    function goToScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => { s.classList.remove('active'); s.style.display = 'none'; });
+        const target = document.getElementById(screenId);
+        target.style.display = (screenId === 'screen-app') ? 'block' : 'flex';
+        target.classList.add('active');
+    }
+
+    /* Modo Noturno */
+    function aplicarTema(escuro) {
+        document.body.classList.toggle('dark-mode', !!escuro);
+        syncThemeIcon();
+    }
+    function syncThemeIcon() {
+        document.getElementById('themeToggleBtn').textContent = document.body.classList.contains('dark-mode') ? '☀️' : '🌙';
+    }
+    function toggleDarkMode() {
+        const novoEstado = !document.body.classList.contains('dark-mode');
+        aplicarTema(novoEstado);
+        appState.config.darkMode = novoEstado;
+    }
+
+    /* Layout das matérias (lista x grade) */
+    function alterarLayout(tipo) {
+        appState.config.layoutMateria = tipo;
+        atualizarBotoesLayout();
+        const container = document.getElementById('grid-materias');
+        if (container) container.className = tipo;
+    }
+    function atualizarBotoesLayout() {
+        const isGrade = appState.config.layoutMateria === 'grade';
+        document.getElementById('btnLayoutLista').classList.toggle('active', !isGrade);
+        document.getElementById('btnLayoutGrade').classList.toggle('active', isGrade);
+    }
+
+    function inicializarApp(modelo) {
+        const manterDark = appState.config.darkMode;
+        appState.materias = [];
+        appState.config = { tipoMediaGlobal: "simples", darkMode: manterDark, layoutMateria: "lista" };
+        document.getElementById('global-media-type').value = "simples";
+        atualizarBotoesLayout();
+
+        if (modelo === '1sem') {
+            appState.materias = [
+                { id: idGen(), nome: "Prática em Lógica Digital", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Introdução à Lógica Digital", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Evolução Histórica da Computação e Aplicações", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Laboratório de Introdução à Ciência de Computação I", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                {
+                    id: idGen(), nome: "Introdução à Ciência de Computação I", peso: 1, calculoInterno: "composta", cor: "", descricao: "",
+                    sub: [
+                        { id: idGen(), nome: "P1", peso: 24, valor: 0, tipo: "normal" },
+                        { id: idGen(), nome: "P2", peso: 36, valor: 0, tipo: "normal" },
+                        { id: idGen(), nome: "Trabalho", peso: 30, valor: 0, tipo: "normal" },
+                        { id: idGen(), nome: "Runcodes", peso: 10, valor: 0, tipo: "normal" }
+                    ]
+                },
+                { id: idGen(), nome: "Informação Profissional e Tutoria Acadêmica", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                {
+                    id: idGen(), nome: "Cálculo I", peso: 1, calculoInterno: "composta", cor: "", descricao: "",
+                    sub: [
+                        { id: idGen(), nome: "P1", peso: 35, valor: 0, tipo: "normal" },
+                        { id: idGen(), nome: "P2", peso: 35, valor: 0, tipo: "normal" },
+                        { id: idGen(), nome: "Testinhos", peso: 30, valor: 0, tipo: "normal" }
+                    ]
+                },
+                {
+                    id: idGen(), nome: "Geometria Analítica", peso: 1, calculoInterno: "ga_especial", cor: "", descricao: "",
+                    sub: [
+                        { id: idGen(), nome: "Prova 1", peso: 0, valor: 0, tipo: "normal" },
+                        { id: idGen(), nome: "Prova 2", peso: 0, valor: 0, tipo: "normal" },
+                        { id: idGen(), nome: "Testinho Extra (Bônus)", valor: 0, max: 0.2, tipo: "extra" }
+                    ]
+                },
+                { id: idGen(), nome: "Eletrônica para Computação", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] }
+            ];
+        } else if (modelo === '2sem') {
+            appState.materias = [
+                { id: idGen(), nome: "Cálculo II", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Introdução à Ciência da Computação II", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Algoritmos e Estruturas de Dados I", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Sistemas Digitais", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Prática em Sistemas Digitais", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Matemática Discreta I", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] },
+                { id: idGen(), nome: "Laboratório de Introdução à Ciência da Computação II", peso: 1, calculoInterno: "simples", cor: "", descricao: "", sub: [{ id: idGen(), nome: "Nota Geral", peso: 100, valor: 0, tipo: "normal" }] }
+            ];
+        }
+
+        document.getElementById('grid-materias').className = appState.config.layoutMateria;
+        renderApp();
+        goToScreen('screen-app');
+    }
+
+    function idGen() { return '_' + Math.random().toString(36).substr(2, 9); }
+
+    /* Gera as opções do seletor de bônus: 0.0, 0.1, 0.2 ... até o máximo configurado */
+    function gerarOpcoesBonus(max, atual) {
+        let opts = '';
+        const passos = Math.max(1, Math.round(max / 0.1));
+        for (let i = 0; i <= passos; i++) {
+            let v = Math.round(i * 0.1 * 10) / 10;
+            const sel = Math.abs(v - parseFloat(atual)) < 0.001 ? 'selected' : '';
+            opts += `<option value="${v}" ${sel}>+${v.toFixed(1)} ponto${v === 1 ? '' : 's'}</option>`;
+        }
+        return opts;
+    }
+
+    function corClasse(v) {
+        if (v >= 7) return 'chip-success';
+        if (v >= 5) return 'chip-warning';
+        return 'chip-danger';
+    }
+    function corTextoMedia(v) {
+        if (v >= 7) return '#34d399';
+        if (v >= 5) return '#fbbf24';
+        return '#f87171';
+    }
+
+    function renderApp() {
+        const container = document.getElementById('grid-materias');
+        container.className = appState.config.layoutMateria || 'lista';
+        container.innerHTML = '';
+
+        appState.materias.forEach((materia) => {
+            let subNotasHtml = '';
+            const totalNormais = materia.sub.filter(s => s.tipo !== 'extra').length;
+
+            materia.sub.forEach((sub) => {
+                const isExtra = sub.tipo === 'extra';
+                const podeExcluir = isExtra || totalNormais > 1;
+                let corpo;
+
+                if (isExtra) {
+                    corpo = `
+                        <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; margin-top:10px;">
+                            <div>
+                                <span class="label-muted">Bônus:</span><br>
+                                <select class="input-number" style="width:auto;" onchange="atualizarValorSub('${materia.id}','${sub.id}', this.value)">
+                                    ${gerarOpcoesBonus(sub.max !== undefined ? sub.max : 0.2, sub.valor)}
+                                </select>
+                            </div>
+                            <div>
+                                <span class="label-muted">Máx. permitido:</span><br>
+                                <input type="number" class="input-number" style="width:70px;" min="0.1" max="5" step="0.1" value="${sub.max !== undefined ? sub.max : 0.2}" oninput="atualizarMaxSub('${materia.id}','${sub.id}', this.value)">
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    corpo = `
+                        <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:10px; gap:10px; flex-wrap:wrap;">
+                            <div>
+                                <span class="label-muted">Nota:</span><br>
+                                <input type="number" class="input-number" step="0.1" min="0" max="10" value="${sub.valor}" oninput="atualizarValorSub('${materia.id}', '${sub.id}', this.value)">
+                            </div>
+                            ${materia.calculoInterno === 'composta' ? `
+                            <div>
+                                <span class="label-muted">Peso (%):</span><br>
+                                <input type="number" class="input-number" style="width:70px;" min="0" max="100" value="${sub.peso}" oninput="atualizarPesoSub('${materia.id}', '${sub.id}', this.value)">
+                            </div>` : ''}
+                        </div>
+                    `;
+                }
+
+                subNotasHtml += `
+                    <div class="prova-item ${isExtra ? 'prova-extra' : ''}">
+                        <div class="prova-header">
+                            <input type="text" class="editable-title" style="font-size:14px; font-weight:600;" value="${escapeHtml(sub.nome)}" onchange="renomearSub('${materia.id}', '${sub.id}', this.value)">
+                            ${podeExcluir ? `<button class="delete-btn" onclick="deletarSub('${materia.id}', '${sub.id}')">✕</button>` : ''}
+                        </div>
+                        ${isExtra ? `<span class="badge-extra">✨ Nota Extra</span>` : ''}
+                        ${corpo}
+                    </div>
+                `;
+            });
+
+            const card = document.createElement('div');
+            card.className = 'materia-card';
+            card.style.borderLeft = `6px solid ${materia.cor || 'var(--primary)'}`;
+            card.innerHTML = `
+                <div class="materia-header">
+                    <div class="materia-info">
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <input type="color" class="color-swatch" value="${materia.cor || '#1e3a8a'}" oninput="atualizarCorMateria('${materia.id}', this.value, this)" title="Cor da matéria">
+                            <input type="text" class="editable-title" style="color:${materia.cor || 'var(--text)'};" value="${escapeHtml(materia.nome)}" onchange="renomearMateria('${materia.id}', this.value)">
+                        </div>
+                        <input type="text" class="desc-input" placeholder="Adicionar uma breve descrição (opcional)" value="${escapeHtml(materia.descricao || '')}" onchange="atualizarDescricaoMateria('${materia.id}', this.value)">
+                        <div class="materia-meta">
+                            <select class="input-number" style="width:auto; padding:5px;" onchange="alterarModoMateria('${materia.id}', this.value)">
+                                <option value="simples" ${materia.calculoInterno === 'simples' ? 'selected' : ''}>Pesos Iguais (Média Simples)</option>
+                                <option value="composta" ${materia.calculoInterno === 'composta' ? 'selected' : ''}>Porcentagens Customizadas</option>
+                                <option value="ga_especial" ${materia.calculoInterno === 'ga_especial' ? 'selected' : ''}>Regra Especial (Maior 60% / Menor 40%)</option>
+                            </select>
+                            <div class="wrapper-peso-materia" style="display:${appState.config.tipoMediaGlobal === 'ponderada' ? 'flex' : 'none'}; align-items:center; gap:6px;">
+                                <span class="label-muted">Peso da Matéria:</span>
+                                <input type="number" class="input-number" style="width:50px;" min="1" value="${materia.peso}" oninput="atualizarPesoMateria('${materia.id}', this.value)">
+                            </div>
+                        </div>
+                    </div>
+                    <div style="text-align:right; display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
+                        <button class="delete-btn" style="font-size:13px;" onclick="deletarMateria('${materia.id}')">🗑️ Excluir</button>
+                        <div class="materia-nota-final" id="nota-final-${materia.id}">Nota: 0.00</div>
+                    </div>
+                </div>
+                <div class="sub-notas-grid">
+                    ${subNotasHtml}
+                    <div class="prova-item add-box">
+                        ${materia.calculoInterno !== 'ga_especial' ? `<button class="btn btn-add" onclick="adicionarSubNota('${materia.id}')">➕ Avaliação</button>` : ''}
+                        <button class="btn btn-add btn-add-extra" onclick="adicionarSubExtra('${materia.id}')">✨ Nota Extra</button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+
+        const contagem = document.getElementById('contagem-materias');
+        if (contagem) contagem.innerText = `${appState.materias.length} matéria(s) cadastrada(s).`;
+
+        calcularMetricas();
+    }
+
+    /* Alterações de Estado */
+    function renomearMateria(mId, val) { const m = appState.materias.find(x => x.id === mId); if (m) m.nome = val; }
+    function renomearSub(mId, sId, val) { const m = appState.materias.find(x => x.id === mId); if (m) { const s = m.sub.find(x => x.id === sId); if (s) s.nome = val; } }
+    function atualizarDescricaoMateria(mId, val) { const m = appState.materias.find(x => x.id === mId); if (m) m.descricao = val; }
+
+    function atualizarCorMateria(mId, val, inputEl) {
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) m.cor = val;
+        if (inputEl) {
+            const card = inputEl.closest('.materia-card');
+            if (card) {
+                card.style.borderLeft = `6px solid ${val}`;
+                const titulo = card.querySelector('.editable-title');
+                if (titulo) titulo.style.color = val;
+            }
+        }
+    }
+
+    function atualizarValorSub(mId, sId, val) {
+        let v = parseFloat(val) || 0; if (v < 0) v = 0; if (v > 10) v = 10;
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) { const s = m.sub.find(x => x.id === sId); if (s) s.valor = v; }
+        calcularMetricas();
+    }
+
+    function atualizarPesoSub(mId, sId, val) {
+        let p = parseFloat(val) || 0; if (p < 0) p = 0;
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) { const s = m.sub.find(x => x.id === sId); if (s) s.peso = p; }
+        calcularMetricas();
+    }
+
+    function atualizarMaxSub(mId, sId, val) {
+        let mx = parseFloat(val); if (isNaN(mx) || mx < 0.1) mx = 0.1; if (mx > 5) mx = 5;
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) { const s = m.sub.find(x => x.id === sId); if (s) { s.max = mx; if (parseFloat(s.valor) > mx) s.valor = mx; } }
+        renderApp();
+    }
+
+    function atualizarPesoMateria(mId, val) {
+        let p = parseFloat(val) || 1; if (p < 1) p = 1;
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) m.peso = p;
+        calcularMetricas();
+    }
+
+    function alterarModoGlobal() {
+        appState.config.tipoMediaGlobal = document.getElementById('global-media-type').value;
+        renderApp();
+    }
+
+    function alterarModoMateria(mId, val) {
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) {
+            m.calculoInterno = val;
+            if (val === 'ga_especial') {
+                m.sub = [
+                    { id: idGen(), nome: "P1", peso: 0, valor: 0, tipo: "normal" },
+                    { id: idGen(), nome: "P2", peso: 0, valor: 0, tipo: "normal" },
+                    { id: idGen(), nome: "Testinho Extra (Bônus)", valor: 0, max: 0.2, tipo: "extra" }
+                ];
+            }
+        }
+        renderApp();
+    }
+
+    function adicionarNovaMateria() {
+        appState.materias.push({
+            id: idGen(), nome: "Nova Matéria Exemplo", peso: 1, calculoInterno: "simples", cor: "", descricao: "",
+            sub: [{ id: idGen(), nome: "Avaliação 1", peso: 100, valor: 0, tipo: "normal" }]
+        });
+        renderApp();
+    }
+
+    function deletarMateria(mId) {
+        if (!confirm("Tem certeza que deseja excluir esta matéria? Essa ação não pode ser desfeita.")) return;
+        appState.materias = appState.materias.filter(x => x.id !== mId);
+        renderApp();
+    }
+
+    function adicionarSubNota(mId) {
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) m.sub.push({ id: idGen(), nome: "Nova Prova/Trab", peso: 0, valor: 0, tipo: "normal" });
+        renderApp();
+    }
+
+    function adicionarSubExtra(mId) {
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) m.sub.push({ id: idGen(), nome: "Nota Extra", valor: 0, max: 0.2, tipo: "extra" });
+        renderApp();
+    }
+
+    function deletarSub(mId, sId) {
+        const m = appState.materias.find(x => x.id === mId);
+        if (m) m.sub = m.sub.filter(x => x.id !== sId);
+        renderApp();
+    }
+
+    /* Motor Analítico de Cálculo */
+    function calcularMetricas() {
+        let sumGlobalNotas = 0;
+        let sumGlobalPesos = 0;
+
+        appState.materias.forEach(m => {
+            const normais = m.sub.filter(s => s.tipo !== 'extra');
+            const extras = m.sub.filter(s => s.tipo === 'extra');
+            let base = 0;
+
+            if (m.calculoInterno === 'simples') {
+                let s = 0; normais.forEach(x => s += parseFloat(x.valor) || 0);
+                base = normais.length > 0 ? (s / normais.length) : 0;
+            } else if (m.calculoInterno === 'composta') {
+                let sPesos = 0, acc = 0;
+                normais.forEach(x => { acc += (parseFloat(x.valor) || 0) * (parseFloat(x.peso) || 0); sPesos += (parseFloat(x.peso) || 0); });
+                base = sPesos > 0 ? acc / sPesos : 0;
+            } else if (m.calculoInterno === 'ga_especial') {
+                if (normais.length >= 2) {
+                    const n1 = parseFloat(normais[0].valor) || 0;
+                    const n2 = parseFloat(normais[1].valor) || 0;
+                    base = (Math.max(n1, n2) * 0.60) + (Math.min(n1, n2) * 0.40);
+                } else if (normais.length === 1) {
+                    base = parseFloat(normais[0].valor) || 0;
+                }
+            }
+
+            let extraSum = 0;
+            extras.forEach(x => extraSum += parseFloat(x.valor) || 0);
+
+            let notaMateria = base + extraSum;
+            if (notaMateria > 10) notaMateria = 10;
+            if (notaMateria < 0) notaMateria = 0;
+
+            const elFinal = document.getElementById(`nota-final-${m.id}`);
+            if (elFinal) {
+                elFinal.innerText = `Nota: ${notaMateria.toFixed(2)}`;
+                elFinal.className = `materia-nota-final ${corClasse(notaMateria)}`;
+            }
+
+            if (appState.config.tipoMediaGlobal === 'simples') {
+                sumGlobalNotas += notaMateria;
+                sumGlobalPesos += 1;
+            } else {
+                sumGlobalNotas += (notaMateria * (parseFloat(m.peso) || 1));
+                sumGlobalPesos += (parseFloat(m.peso) || 1);
+            }
+        });
+
+        const mediaSemestre = sumGlobalPesos > 0 ? (sumGlobalNotas / sumGlobalPesos) : 0;
+        const elMedia = document.getElementById('txt-media-geral');
+        elMedia.innerText = mediaSemestre.toFixed(2);
+        elMedia.style.color = corTextoMedia(mediaSemestre);
+    }
+
+    /* Compactação dos dados para um código mais curto: nomes de campo encurtados + compressão LZString */
+    function compactarMateria(m) {
+        return {
+            i: m.id, n: m.nome, p: m.peso, c: m.calculoInterno, co: m.cor || '', d: m.descricao || '',
+            s: (m.sub || []).map(s => ({
+                i: s.id, n: s.nome, p: s.peso || 0, v: s.valor || 0, t: s.tipo || 'normal',
+                x: s.tipo === 'extra' ? (s.max !== undefined ? s.max : 0.2) : undefined
+            }))
+        };
+    }
+    function expandirMateria(o) {
+        return {
+            id: o.i, nome: o.n, peso: o.p, calculoInterno: o.c, cor: o.co || '', descricao: o.d || '',
+            sub: (o.s || []).map(s => ({
+                id: s.i, nome: s.n, peso: s.p || 0, valor: s.v || 0, tipo: s.t || 'normal',
+                max: s.t === 'extra' ? (s.x !== undefined ? s.x : 0.2) : undefined
+            }))
+        };
+    }
+
+    function gerarTokenSalvar() {
+        const compacto = {
+            g: appState.config.tipoMediaGlobal,
+            dk: appState.config.darkMode ? 1 : 0,
+            ly: appState.config.layoutMateria || 'lista',
+            m: appState.materias.map(compactarMateria)
+        };
+        const stringData = JSON.stringify(compacto);
+        let token;
+        if (window.LZString) {
+            token = 'LZ1.' + LZString.compressToEncodedURIComponent(stringData);
+        } else {
+            token = 'B64.' + btoa(unescape(encodeURIComponent(stringData)));
+        }
+
+        tokenAtual = token;
+        document.getElementById('modal-token-input').value = token;
+        document.getElementById('tokenModal').style.display = 'flex';
+        document.getElementById('token-mini').style.display = 'block';
+    }
+
+    function carregarViaToken() {
+        const tokenRaw = document.getElementById('login-token').value.trim();
+        if (!tokenRaw) return alert("Por favor, insira um código válido.");
+        try {
+            let jsonStr;
+            if (tokenRaw.startsWith('LZ1.')) {
+                if (!window.LZString) { alert("Este código usa compressão e a biblioteca necessária não carregou. Verifique sua conexão com a internet e tente novamente."); return; }
+                jsonStr = LZString.decompressFromEncodedURIComponent(tokenRaw.slice(4));
+            } else if (tokenRaw.startsWith('B64.')) {
+                jsonStr = decodeURIComponent(escape(atob(tokenRaw.slice(4))));
+            } else {
+                jsonStr = decodeURIComponent(escape(atob(tokenRaw)));
+            }
+
+            const compacto = JSON.parse(jsonStr);
+            if (!compacto || !Array.isArray(compacto.m)) throw new Error("formato inválido");
+
+            appState.config.tipoMediaGlobal = compacto.g || 'simples';
+            appState.config.darkMode = !!compacto.dk;
+            appState.config.layoutMateria = compacto.ly || 'lista';
+            appState.materias = compacto.m.map(expandirMateria);
+
+            document.getElementById('global-media-type').value = appState.config.tipoMediaGlobal;
+            aplicarTema(appState.config.darkMode);
+            atualizarBotoesLayout();
+            renderApp();
+            goToScreen('screen-app');
+
+            tokenAtual = tokenRaw;
+            document.getElementById('token-mini').style.display = 'block';
+        } catch (e) {
+            alert("Código inválido ou corrompido. Verifique se copiou todos os caracteres.");
+        }
+    }
+
+    function copiarToken() {
+        const t = tokenAtual || document.getElementById('modal-token-input').value;
+        navigator.clipboard.writeText(t);
+        alert("Código copiado para a área de transferência!");
+    }
+
+    function fecharModal() { document.getElementById('tokenModal').style.display = 'none'; }
+</script>
+
+</body>
+</html>
